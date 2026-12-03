@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>German Flashcards</title>
+<style>
+body{font:16px/1.5 system-ui,sans-serif;max-width:720px;margin:2rem auto;padding:0 1rem;color:#1c2430;background:#f6f7f9}
+section{background:#fff;border:1px solid #d9dee5;border-radius:8px;padding:1rem 1.25rem;margin:1rem 0}
+h1{margin:0}h2{margin:0 0 .6rem;font-size:1.1rem}
+input,select,button{font:inherit;padding:.4rem .6rem;border:1px solid #aab4c0;border-radius:6px}
+button{background:#12304f;color:#fff;border-color:#12304f;cursor:pointer}
+button.plain{background:#fff;color:#12304f}button:disabled{opacity:.5}
+.row{display:flex;gap:.5rem;flex-wrap:wrap;margin:.5rem 0}
+.card{border-top:1px solid #e3e7ec;padding:.8rem 0}.card label{display:block;font-size:.85rem;color:#556}
+.card input{width:100%;box-sizing:border-box}.big{font-size:1.6rem;margin:.4rem 0}
+.error{color:#a3261b}.muted{color:#5b6675}
+</style>
+</head>
+<body>
+<h1>German Flashcards</h1>
+<p class="muted">The AI suggests cards. You check each one before you learn it.</p>
+<section>
+  <h2>1. Create cards</h2>
+  <form id="form" class="row">
+    <input id="topic" placeholder="Topic, e.g. at the doctor" maxlength="60" required aria-label="Topic">
+    <select id="level" aria-label="Level"><option>A1</option><option>A2</option></select>
+    <input id="count" type="number" min="1" max="10" value="5" aria-label="Number of cards">
+    <button id="create">Create with AI</button>
+    <button id="samples" type="button" class="plain">Load sample cards</button>
+  </form>
+  <p id="message" role="status"></p>
+</section>
+<section><h2>2. Check cards</h2>
+<p class="error">The AI is often wrong about der, die and das. Look up each word before you approve it.</p><div id="review"></div></section>
+<section><h2>3. Practise</h2><div id="practice"></div></section>
+<script>
+const $ = id => document.getElementById(id);
+// textContent is used everywhere, so card text is never run as HTML.
+function el(tag, text, cls) { const e = document.createElement(tag); e.textContent = text || ''; if (cls) e.className = cls; return e; }
+function button(text, action, cls) { const b = el('button', text, cls); b.type = 'button'; b.onclick = action; return b; }
+async function call(method, path, body) {
+  const res = await fetch('/api/cards' + path, { method, headers: { 'Content-Type': 'application/json' }, body: body && JSON.stringify(body) });
+  const data = res.status === 204 ? null : await res.json();
+  if (!res.ok) throw new Error(data.error || 'Request failed');
+  return data;
+}
+function say(text, error) { $('message').textContent = text; $('message').className = error ? 'error' : ''; }
+// After an error the page is not redrawn, so your edits are kept.
+async function run(action, redraw = refresh) { try { await action(); await redraw(); } catch (e) { say(e.message, true); } }
+function report(result) {
+  const why = result.rejected.map(r => `${r.card.german || '(no word)'}: ${r.problems.join(', ')}`).join(' | ');
+  say(`${result.accepted.length} cards to check, ${result.rejected.length} rejected automatically. ${why}`);
+}
+$('form').onsubmit = async e => {
+  e.preventDefault(); $('create').disabled = true; say('The AI is working...');
+  await run(async () => report(await call('POST', '/generate', { topic: $('topic').value, level: $('level').value, count: Number($('count').value) })));
+  $('create').disabled = false;
+};
+$('samples').onclick = () => run(async () => report(await call('POST', '/samples')));
+const FIELDS = { german: 'German', type: 'Type', article: 'Article', plural: 'Plural', english: 'English', example: 'Example', exampleEnglish: 'Example in English' };
+async function showReview() {
+  const cards = await call('GET', '/review'); $('review').replaceChildren();
+  if (!cards.length) $('review').append(el('p', 'No cards to check.', 'muted'));
+  for (const card of cards) {
+    const box = el('div', '', 'card'), inputs = {};
+    box.append(el('p', `Source: ${card.source}`, 'muted'));
+    const look = el('a', 'Look up in the DWDS dictionary');
+    look.href = 'https://www.dwds.de/wb/' + encodeURIComponent(card.content.german);
+    look.target = '_blank'; look.rel = 'noopener noreferrer'; box.append(look);
+    for (const [name, label] of Object.entries(FIELDS)) {
+      const l = el('label', label), i = document.createElement('input');
+      i.value = card.content[name] || ''; inputs[name] = i; l.append(i); box.append(l);
+    }
+    const read = () => Object.fromEntries(Object.entries(inputs).map(([k, i]) => [k, i.value.trim()]));
+    const row = el('div', '', 'row');
+    row.append(button('Approve', () => run(async () => { await call('POST', `/${card.id}/approve`, read()); say('Card approved.'); })),
+      button('Reject', () => run(async () => { await call('DELETE', `/${card.id}`); say('Card rejected.'); }), 'plain'));
+    box.append(row); $('review').append(box);
+  }
+}
+async function showPractice() {
+  const cards = await call('GET', '/due'), area = $('practice'); area.replaceChildren();
+  if (!cards.length) { area.append(el('p', 'No cards due.', 'muted')); return; }
+  const card = cards[0], c = card.content;
+  area.append(el('p', `${cards.length} due, box ${card.box} of 5`, 'muted'), el('p', c.english, 'big'));
+  area.append(button('Show answer', event => {
+    event.target.remove();
+    area.append(el('p', [c.article, c.german].filter(Boolean).join(' '), 'big'));
+    if (c.plural) area.append(el('p', `Plural: ${c.plural}`));
+    area.append(el('p', c.example), el('p', c.exampleEnglish, 'muted'));
+    const row = el('div', '', 'row');
+    for (const [text, correct] of [['I knew it', true], ['I did not know it', false]])
+      row.append(button(text, () => run(() => call('POST', `/${card.id}/answer`, { correct }), showPractice), correct ? '' : 'plain'));
+    area.append(row);
+  }));
+}
+async function refresh() { try { await showReview(); await showPractice(); } catch (e) { say(e.message, true); } }
+refresh();
+</script>
+</body>
+</html>

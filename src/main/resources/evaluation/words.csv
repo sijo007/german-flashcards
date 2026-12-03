@@ -1,0 +1,31 @@
+german;type;article;plural;english
+Arzt;noun;der;Ärzte;doctor|physician
+Termin;noun;der;Termine;appointment|date
+Apotheke;noun;die;Apotheken;pharmacy|drugstore|chemist
+Bahnhof;noun;der;Bahnhöfe;train station|station|railway station
+Zug;noun;der;Züge;train
+Fahrkarte;noun;die;Fahrkarten;ticket|train ticket
+Flughafen;noun;der;Flughäfen;airport
+Wohnung;noun;die;Wohnungen;apartment|flat
+Küche;noun;die;Küchen;kitchen
+Schlüssel;noun;der;Schlüssel;key
+Fenster;noun;das;Fenster;window
+Tür;noun;die;Türen;door
+Bett;noun;das;Betten;bed
+Stuhl;noun;der;Stühle;chair
+Buch;noun;das;Bücher;book
+Zeitung;noun;die;Zeitungen;newspaper
+Mädchen;noun;das;Mädchen;girl
+Bruder;noun;der;Brüder;brother
+Tochter;noun;die;Töchter;daughter
+Apfel;noun;der;Äpfel;apple
+Ei;noun;das;Eier;egg
+Brot;noun;das;Brote;bread|loaf|loaf of bread
+Rechnung;noun;die;Rechnungen;bill|invoice
+Woche;noun;die;Wochen;week
+Jahr;noun;das;Jahre;year
+warten;verb;;;to wait|wait
+anrufen;verb;;;to call|call|to phone|to call up|to telephone
+einkaufen;verb;;;to shop|to go shopping|shop|to buy groceries
+krank;adjective;;;ill|sick
+pünktlich;adjective;;;punctual|on time
